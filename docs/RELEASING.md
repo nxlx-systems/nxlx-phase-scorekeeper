@@ -22,7 +22,7 @@ GitHub Pages publishes the `main` branch. Every push to `main` is a release, so 
 The **Checks** workflow (`.github/workflows/checks.yml`) runs on every pull request and every push to `main`:
 
 - **Static checks** (`tests/static.mjs`): the two version numbers match and `version.json` has notes; `CHANGELOG.md` has a heading for the version; the storage key is unchanged; the manifest is valid; every script parses. On pull requests it also fails if `sw.js` changed, unless the pull request has the label `sw-change` (adding the label reruns the checks).
-- **Browser smoke test** (`tests/smoke.mjs`): the app loads with no script errors upright and sideways, light and dark, with nothing sticking out sideways; a 6-player game with long names fits; a saved game shows; Back up scores shares one `.json` file only; restoring that backup gives back the same game.
+- **Browser smoke test** (`tests/smoke.mjs`): the app loads with no script errors upright and sideways, light and dark, with nothing sticking out sideways; a 6-player game with long names fits; a saved game shows; Back up scores shares one `.json` file only; restoring that backup gives back the same game; a finished game goes into Past games once, follows a fix, and Start a new game opens setup.
 
 Playwright is pinned to one version in the workflow. Raise it now and then, in its own pull request.
 

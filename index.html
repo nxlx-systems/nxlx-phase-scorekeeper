@@ -207,6 +207,7 @@ a.menuitem{text-decoration:none;box-sizing:border-box}
 .about-head p{margin:6px 0 0;color:var(--muted);font-size:0.9375rem;line-height:1.45}
 .credit{margin-top:14px;font-size:0.8125rem;color:var(--muted)}
 .credit a,.banner a,.smallprint a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.banner .saved{display:block;margin-top:4px}
 .banner .support{display:block;margin-top:8px;font-size:0.875rem;opacity:.95}
 .smallprint{margin:18px 2px 0;color:var(--muted);font-size:0.8125rem;line-height:1.45}
 .smallprint ul{margin:4px 0 0;padding-left:18px}
@@ -277,7 +278,7 @@ const COLORS = ["var(--p1)","var(--p2)","var(--p3)","var(--p4)","var(--p5)","var
 // colours list, so seat 1 gets colour 1 and so on, exactly as before.
 const colorOf = (g, i) => COLORS[((g.colors && g.colors[i] != null) ? g.colors[i] : i) % 6];
 const KEY = "phase10.v1";          // where scores live; never changes between app versions
-const APP_VERSION = 24;
+const APP_VERSION = 25;
 const LINKS = {
   support: "https://nxlx.gumroad.com/l/phase-ten-scorekeeper",
   shop: "https://nxlx.gumroad.com",
@@ -315,8 +316,23 @@ function takeNewer(fromSave){
 }
 window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) takeNewer(false); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) takeNewer(false); });
+// A finished game goes into Past games the moment it is won, not when the next one starts. It also
+// stays on screen until then, so a wrong score can still be fixed: the copy in Past games follows
+// the change, and comes out again if the fix means nobody has won yet. Matched by the game's id.
+function filePast(g){
+  if (g.id == null) g.id = Date.now();
+  const copy = JSON.parse(JSON.stringify(g)), at = state.past.findIndex(p => p.id === g.id);
+  if (at >= 0) state.past[at] = copy; else state.past.unshift(copy);
+}
+function fileFinished(){
+  const g = state.current;
+  if (!g) return;
+  if (winner(g)) { if (!g.ended) g.ended = new Date().toISOString(); filePast(g); }
+  else if (g.ended) { g.ended = null; state.past = state.past.filter(p => p.id !== g.id); }
+}
 function save(){
   if (takeNewer(true)) return true;                          // another window saved first: keep theirs
+  fileFinished();
   try { const text = JSON.stringify(state); localStorage.setItem(KEY, text); lastSaved = text; saveWarned = false; return true; }
   catch(e){
     if (!saveWarned) {
@@ -383,7 +399,7 @@ function render(){
   const w = winner(g);
   const rk = ranked(g);
   let h = "";
-  if (w) h += `<div class="banner"><b>${esc(w.name)} wins!</b>Finished phase 10 with ${w.total} points<a class="support" href="${LINKS.support}" target="_blank" rel="noopener">Enjoying it? Support the app</a></div>`;
+  if (w) h += `<div class="banner"><b>${esc(w.name)} wins!</b>Finished phase 10 with ${w.total} points<span class="saved">Saved in Past games.</span><a class="support" href="${LINKS.support}" target="_blank" rel="noopener">Enjoying it? Support the app</a></div>`;
   const d = nextDealer(g);
   if (!w) h += `<div class="card dealer"><div class="dicon" aria-hidden="true">🃏</div>
       <div><div class="phasebadge">Round ${n+1} dealer</div><div class="pname">${esc(g.players[d])}</div>
@@ -620,14 +636,14 @@ function showAbout(){
 }
 // The copy of the scores that "Update now" saves before it changes anything (only if it held a game).
 function safetyCopy(){
-  try { const s = JSON.parse(localStorage.getItem("phase10.beforeUpdate")); return s && s.state && s.state.current ? s : null; }
+  try { const s = JSON.parse(localStorage.getItem("phase10.beforeUpdate")); return s && s.state && (s.state.current || (s.state.past || []).length) ? s : null; }
   catch(e){ return null; }
 }
 function drawMenu(){
   const sc = safetyCopy();
   $("#menuBody").innerHTML = `
     <button class="menuitem" id="mAbout">About<span>Made by Anthony Giglio · NXLX.Systems</span></button>
-    <button class="menuitem" id="mNew">New game<span>Keeps this game in Past games</span></button>
+    <button class="menuitem" id="mNew">New game<span>${!state.current ? "Choose who is playing" : winner(state.current) ? "The finished game is in Past games" : "Keeps this game in Past games"}</span></button>
     <button class="menuitem" id="mPlayers">Players<span>Rename, change seats, add or remove</span></button>
     <button class="menuitem" id="mPhases">The 10 phases<span>Quick reference</span></button>
     <button class="menuitem" id="mPast">Past games<span>${state.past.length} saved</span></button>
@@ -670,10 +686,18 @@ async function copyBackup(){
       <textarea class="pastebox" readonly aria-label="Backup text">${esc(text)}</textarea>`);
   }
 }
+// Goes to the setup page with the same people filled in and the next dealer picked. A finished game
+// is already in Past games, so it is cleared away first: Back from setup leads to the welcome page.
+// A game still being played is left alone until Start.
 function startNew(){
-  const g = state.current;
-  const names = g ? [...g.players] : (state.past[0] ? [...state.past[0].players] : ["",""]);
+  if (takeNewer(false)) return;
+  const g = state.current || state.past[0];
+  const names = g ? [...g.players] : ["",""];
   const dealer = g && g.rounds.length ? nextDealer(g) : (g ? (g.firstDealer || 0) : 0);
+  if (state.current && winner(state.current)) {
+    save();                                                  // files it, if an older version had not
+    state.current = null; save(); render(); window.scrollTo(0, 0);
+  }
   openSetup(names, dealer);
 }
 // Game setup: who's playing and who deals first. Nothing changes until "Start".
@@ -714,11 +738,12 @@ function openSetup(names, dealer){
   const start = () => {
     const g = state.current;
     if (g && g.rounds.length && !confirm("Start a new game? The current game moves to Past games.")) return;
-    if (g && g.rounds.length){ g.ended = new Date().toISOString(); state.past.unshift(g); }
+    if (g && g.rounds.length){ g.ended = new Date().toISOString(); filePast(g); }
     const ng = newGame(list.map((n,i)=>n.trim() || `Player ${i+1}`));
     ng.firstDealer = first;
     state.current = ng;
     save(); close("#sheetPage"); close("#sheetMenu"); render();
+    lockY = 0;                                               // the new game starts from the top of the screen
   };
   showPage("New game", "", "Start", () => start());
   draw();
@@ -808,7 +833,10 @@ function showPast(){
     t += `<tr><th scope="row"><span aria-hidden="true">Σ</span><span class="vh">Total</span></th>${stats(g).map(p=>`<td class="tot">${p.total}</td>`).join("")}</tr></table></div>
       <button class="wide danger" id="delPast">Delete this game</button>`;
     showPage("Game", t);
-    $("#delPast").onclick = () => { if (confirm("Delete this past game? This cannot be undone.")){ state.past.splice(+b.dataset.past,1); save(); showPast(); } };
+    $("#delPast").onclick = () => { if (confirm("Delete this past game? This cannot be undone.")){
+      // Deleting the game that just finished takes it off the main screen too, or it would be filed again.
+      if (state.current && state.current.id === g.id) { state.current = null; }
+      state.past.splice(+b.dataset.past,1); save(); render(); drawMenu(); showPast(); } };
   });
 }
 async function exportData(){
@@ -831,15 +859,17 @@ function parseBackup(text){
   if (a < 0 || b < a) throw new Error("no backup found");
   const s = JSON.parse(text.slice(a, b + 1));
   const g = s.current || (Array.isArray(s.players) && Array.isArray(s.rounds) ? s : null);
-  if (!g || !Array.isArray(g.players) || !Array.isArray(g.rounds)) throw new Error("not a scorekeeper backup");
-  return { current: g, past: Array.isArray(s.past) ? s.past : [] };
+  const past = Array.isArray(s.past) ? s.past : [];
+  // Between games there is no current game, only past ones.
+  if (g ? !Array.isArray(g.players) || !Array.isArray(g.rounds) : !past.length) throw new Error("not a scorekeeper backup");
+  return { current: g, past };
 }
 function restoreFromText(text){
   let s;
   try { s = parseBackup(text); }
   catch(e){ alert("That isn't a scorekeeper backup (" + e.message + ")."); return; }
-  const n = s.current.rounds.length;
-  if (!confirm(`Replace the scores on this device with the backup? (${s.current.players.join(", ")}, ${n} round${n===1?"":"s"}, ${s.past.length} past game${s.past.length===1?"":"s"})`)) return;
+  const c = s.current, n = c ? c.rounds.length : 0;
+  if (!confirm(`Replace the scores on this device with the backup? (${c ? `${c.players.join(", ")}, ${n} round${n===1?"":"s"}` : "no game in progress"}, ${s.past.length} past game${s.past.length===1?"":"s"})`)) return;
   state = s; save();
   closeAll();
   render();
@@ -1013,6 +1043,8 @@ applyTextSize();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) applyTextSize(); });
 // Double-tap zoom is turned off by touch-action in the styles (keeps fast repeat taps working).
 
+// A game finished in an older version is not in Past games yet: put it there now.
+if (state.current && winner(state.current) && !state.past.some(p => p.id === state.current.id)) save();
 render();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 autoCheck();

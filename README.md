@@ -47,7 +47,7 @@
 | **Dealer tracking** | Shows who deals and who plays first, and passes the deal each round. |
 | **Seating order** | Change the order players sit in at any time, even mid-game. Scores and colours move with each player, and the same person still deals next. |
 | **Fix mistakes** | Edit any past round from a clearly marked editing screen. |
-| **Past games** | Finished games are kept, with every round. |
+| **Past games** | A finished game is saved here as soon as someone wins, with every round. |
 | **Backups** | Save your scores as a file, or copy them as text, and restore them on any device. |
 | **Works offline** | Once it's installed it runs with no signal. |
 | **Light and dark** | Follows your device's setting. Works upright and sideways. |
@@ -81,7 +81,7 @@ Whichever device you use, open it once while online after installing. From then 
 1. **Set up a game.** Enter the players in seating order and pick who deals first.
 2. **After each hand**, tap **Score round**. For each player, tick **Made phase** and enter the points left in their hand (or tap **Went out** for 0). Use **Count** to add up a hand. If a number can't be right, that player's row turns red and says why; you can still save anyway for house rules.
 3. **Save.** The scoreboard updates and the deal moves to the next player.
-4. When someone finishes phase 10, the app names the winner and offers a new game.
+4. When someone finishes phase 10, the app names the winner and saves the game in Past games. **Start a new game** opens the setup page with the same players filled in.
 
 <p align="center">
   <img src="docs/count-dark.png" width="240" alt="Card counter: 10 cards adding up to 90 points">
