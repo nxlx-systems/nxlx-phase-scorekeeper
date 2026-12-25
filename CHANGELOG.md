@@ -2,6 +2,13 @@
 
 What changed in each version of Phase 10 Scorekeeper. The version number is shown at the bottom of the Menu. Dates are in Saskatchewan time.
 
+## 25 (25 December 2026)
+
+- A finished game is saved to Past games as soon as someone wins. Before, it was only saved once the next game had been started.
+- Start a new game now clears the finished game and opens the setup page, with the same players filled in and the next dealer picked. Back from there goes to the welcome page. A game still being played is not touched until you tap Start.
+- The finished game stays on screen until you start a new one, so a wrong score can still be fixed. The copy in Past games follows the fix, and comes out again if it means nobody has won yet.
+- A backup made between games, with only past games in it, can be restored. A safety copy is also kept when updating between games.
+
 ## 24 (28 November 2026)
 
 - Opening or installing Phase 10 Scorekeeper no longer removes the offline copy of other NXLX apps opened in the same browser (such as Nightbloom). Before, someone with both apps on Android or a computer could find the other one would not open offline until it had been online once.
